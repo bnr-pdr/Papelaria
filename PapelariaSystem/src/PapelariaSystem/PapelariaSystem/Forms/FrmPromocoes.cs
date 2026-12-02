@@ -26,6 +26,7 @@ namespace PapelariaSystem.Forms
             Font = Tema.FonteNormal,
             Margin = new Padding(0, 6, 0, 0)
         };
+
         private readonly TextBox txtDescricaoPromocao = Controles.Texto("txtDescricaoPromocao", 420);
         private readonly DataGridView gridPromocoes = Controles.Grade("gridPromocoes");
 
@@ -40,6 +41,7 @@ namespace PapelariaSystem.Forms
             ForeColor = Tema.TextoLavanda,
             Margin = new Padding(0, 4, 0, 0)
         };
+
         private readonly DataGridView gridProdutosPromo = Controles.Grade("gridProdutosPromo");
 
         public FrmPromocoes() : base("Gestão de Promoções (FrmPromocoes)", "promocoes")
@@ -111,6 +113,14 @@ namespace PapelariaSystem.Forms
             btnVincularProdutoPromo.Click += (s, e) => Vincular();
             btnRemoverProdutoPromo.Click += (s, e) => RemoverProduto();
             gridPromocoes.SelectionChanged += (s, e) => PreencherDaGrade();
+
+            // Correção nº 08 — Seleção de promoções
+            gridPromocoes.CellClick += (s, e) =>
+            {
+                if (e.RowIndex >= 0)
+                    PreencherDaGrade();
+            };
+
             gridPromocoes.DataBindingComplete += (s, e) => PintarStatus();
             cmbProdutoPromo.SelectedIndexChanged += (s, e) => AtualizarPrecoNormal();
             txtDescontoPercentual.TextChanged += (s, e) => AtualizarPreco();
@@ -189,6 +199,7 @@ namespace PapelariaSystem.Forms
                 DataFim = dtpDataFim.Value,
                 Ativa = chkAtiva.Checked
             });
+
             Carregar(); SelecionarNaGrade(id);
             MessageBox.Show("Promoção salva. Agora vincule os produtos no painel à direita.", "Sucesso");
         }

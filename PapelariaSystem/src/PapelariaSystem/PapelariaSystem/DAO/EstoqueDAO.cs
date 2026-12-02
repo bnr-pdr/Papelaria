@@ -25,7 +25,7 @@ namespace PapelariaSystem.DAO
                 up.Parameters.Add(P("@q", qtd)); up.Parameters.Add(P("@p", produtoId));
                 if (up.ExecuteNonQuery() == 0) throw new Exception("Saldo insuficiente para a saída.");
 
-                var mov = new MySqlCommand(@"INSERT INTO movimentacoes_estoque (produto_id,usuario_id,tipo,quantidade,motivo)
+                var mov = new MySqlCommand(@"INSERT INTO movimentacoes_estoque (produto_id,usuario_id,tipo_movimentacao,quantidade,motivo)
                     VALUES (@p,@u,@t,@q,@m)", c, tx);
                 mov.Parameters.Add(P("@p", produtoId)); mov.Parameters.Add(P("@u", usuarioId));
                 mov.Parameters.Add(P("@t", tipo)); mov.Parameters.Add(P("@q", qtd)); mov.Parameters.Add(P("@m", motivo));

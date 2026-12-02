@@ -10,7 +10,7 @@ namespace PapelariaSystem.DAO
     public static class Conexao
     {
         private const string Str =
-            "Server=localhost;Port=3306;Database=papelaria_db;Uid=root;Pwd=Uninove10;CharSet=utf8mb4;";
+            "Server=localhost;Port=3306;Database=papelaria_db;Uid=root;Pwd=Ti26Jo12!;CharSet=utf8mb4;";
 
         public static MySqlConnection Abrir()
         {

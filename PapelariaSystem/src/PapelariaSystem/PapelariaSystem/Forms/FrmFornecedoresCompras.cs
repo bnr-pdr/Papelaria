@@ -203,7 +203,7 @@ namespace PapelariaSystem.Forms
         {
             using var f = new FrmNovoPedidoCompra(_produtoSugerido);
             if (f.ShowDialog(this) != DialogResult.OK) return;
-            try { PedidoCompraDAO.Criar(f.Resultado!); CarregarPedidos(); }
+            try { PedidoCompraDAO.Criar(f.Resultado!, Sessao.Id); CarregarPedidos(); }
             catch (Exception ex) { MessageBox.Show("Erro ao criar pedido: " + ex.Message); }
         }
 

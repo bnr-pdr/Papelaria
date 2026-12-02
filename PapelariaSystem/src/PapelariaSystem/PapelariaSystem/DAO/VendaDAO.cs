@@ -46,7 +46,7 @@ namespace PapelariaSystem.DAO
                     up.Parameters.Add(P("@q", i.Quantidade)); up.Parameters.Add(P("@p", i.ProdutoId));
                     if (up.ExecuteNonQuery() == 0) throw new Exception($"Estoque insuficiente para {i.Produto}.");
 
-                    var mv = new MySqlCommand(@"INSERT INTO movimentacoes_estoque (produto_id,usuario_id,tipo,quantidade,motivo)
+                    var mv = new MySqlCommand(@"INSERT INTO movimentacoes_estoque (produto_id,usuario_id,tipo_movimentacao,quantidade,motivo)
                         VALUES (@p,@u,'SAIDA',@q,@m)", c, tx);
                     mv.Parameters.Add(P("@p", i.ProdutoId)); mv.Parameters.Add(P("@u", v.UsuarioId));
                     mv.Parameters.Add(P("@q", i.Quantidade)); mv.Parameters.Add(P("@m", "Venda #" + v.Id));
@@ -98,7 +98,7 @@ namespace PapelariaSystem.DAO
                     var e = new MySqlCommand("UPDATE estoque SET quantidade_atual = quantidade_atual + @q WHERE produto_id=@p", c, tx);
                     e.Parameters.Add(P("@q", qtd)); e.Parameters.Add(P("@p", prod)); e.ExecuteNonQuery();
 
-                    var m = new MySqlCommand(@"INSERT INTO movimentacoes_estoque (produto_id,usuario_id,tipo,quantidade,motivo)
+                    var m = new MySqlCommand(@"INSERT INTO movimentacoes_estoque (produto_id,usuario_id,tipo_movimentacao,quantidade,motivo)
                         VALUES (@p,@u,'AJUSTE',@q,@m)", c, tx);
                     m.Parameters.Add(P("@p", prod)); m.Parameters.Add(P("@u", usuarioId));
                     m.Parameters.Add(P("@q", qtd)); m.Parameters.Add(P("@m", "Estorno da venda #" + vendaId));
