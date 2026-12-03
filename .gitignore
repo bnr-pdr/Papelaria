@@ -1,12 +1,64 @@
-# Visual Studio
+# Build / compilação (.NET / Visual Studio)
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Ll]og/
+[Ll]ogs/
+*.exe
+*.dll
+*.pdb
+*.cache
+*.nupkg
+*.snk
+*.appx
+*.msix
+*.msi
+*.cab
+*.dmg
+*.pkg
+
+# Visual Studio / Rider / VS Code
 .vs/
-bin/
-obj/
+.vscode/
+.idea/
 *.user
+*.userosscache
+*.sln.docstates
 *.suo
+*.userprefs
+*_i.c
+*_p.c
+*_h.h
+*.ilk
+*.meta
+*.obj
+*.iobj
+*.pch
+*.pdb
+*.pgc
+*.pgd
+*.rsp
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.tmp_proj
+*.vspscc
+*.vssscc
+.builds
+*.pidb
+*.svclog
+*.scc
 
-# Configuracoes locais do banco
+# Configuração local de banco e segredos
 conexao.txt
+*.env
+*.secret
 
-# Arquivos temporarios
+# Arquivos temporários e do sistema operacional
 *.log
+*.bak
+Thumbs.db
+Desktop.ini
+.DS_Store
