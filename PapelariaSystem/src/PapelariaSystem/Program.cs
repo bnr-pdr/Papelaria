@@ -1,5 +1,15 @@
-using Papelaria.Formularios;
-namespace Papelaria;
-static class Program {
- [STAThread] static void Main() { ApplicationConfiguration.Initialize(); Application.Run(new FrmLogin()); }
+using PapelariaSystem.Forms;
+using PapelariaSystem.UI;
+
+namespace PapelariaSystem
+{
+    internal static class Program
+    {
+        [STAThread]
+        static void Main()
+        {
+            ApplicationConfiguration.Initialize();
+            Application.Run(new Navegador(new FrmLogin()));
+        }
+    }
 }

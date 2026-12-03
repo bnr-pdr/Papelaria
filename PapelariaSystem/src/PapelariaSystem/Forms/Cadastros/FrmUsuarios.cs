@@ -1,14 +1,212 @@
-using Papelaria.DAO;
-using Papelaria.Model;
-namespace Papelaria.Formularios;
-public class FrmUsuarios:Form {
- readonly Usuario sessao; int id; readonly TextBox txtNome=Tema.Campo("txtNome",100),txtLogin=Tema.Campo("txtLogin",50),txtSenha=Tema.Campo("txtSenha",255,true),txtBusca=Tema.Campo("txtBusca"); readonly ComboBox cboPerfil=new(){Name="cboPerfil",DropDownStyle=ComboBoxStyle.DropDownList,Width=180};readonly CheckBox chkAtivo=new(){Name="chkAtivo",Text="Ativo",Checked=true,AutoSize=true};readonly DataGridView dgvUsuarios=Tema.Grade("dgvUsuarios");
- public FrmUsuarios(Usuario usuario){if(usuario.Perfil!="ADMIN")throw new UnauthorizedAccessException("Acesso restrito a ADMIN.");sessao=usuario;Name="FrmUsuarios";Tema.Janela(this,"Administração de Usuários");cboPerfil.Items.AddRange(new object[]{new Tema.Opcao("ADMIN","Administrador"),new Tema.Opcao("VENDEDOR","Vendedor"),new Tema.Opcao("ESTOQUISTA","Estoquista")});cboPerfil.SelectedIndex=1;Controls.Add(Tema.Layout(Tema.Titulo("Cadastro e modificação de colaboradores"),Tema.Linha(Tema.Rotulo("Nome completo *",txtNome),Tema.Rotulo("Login único *",txtLogin),Tema.Rotulo("Nova senha",txtSenha),Tema.Rotulo("Perfil *",cboPerfil),Tema.Rotulo("Situação",chkAtivo)),Tema.Linha(Tema.Botao("btnNovoUsuario","+ Novo Usuário",Limpar,Tema.Menu),Tema.Botao("btnSalvarUsuario","Salvar Alterações",Salvar),Tema.Botao("btnRedefinirSenha","Redefinir Senha",Senha,Tema.Lavanda),Tema.Botao("btnAlternarStatusUsuario","Ativar / Inativar Conta",Alternar,Tema.Lavanda),Tema.Botao("btnExcluirUsuario","Excluir Usuário",Excluir,Tema.Coral)),Tema.Linha(Tema.Rotulo("Buscar por nome ou login",txtBusca),Tema.Botao("btnPesquisarUsuario","Pesquisar",Carregar)),dgvUsuarios));Tema.Busca(txtBusca,Carregar);Load+=(_,_)=>Tema.Seguro(Carregar);dgvUsuarios.CellClick+=(_,e)=>{if(e.RowIndex>=0)Tema.Seguro(Editar);};}
- void Carregar(){Tema.Vincular(dgvUsuarios,UsuarioDAO.Listar(txtBusca.Text.Trim()));Tema.RenomearColuna(dgvUsuarios,"nome","Nome do colaborador");}
- void Limpar(){id=0;txtNome.Clear();txtLogin.Clear();txtSenha.Clear();cboPerfil.SelectedIndex=1;chkAtivo.Checked=true;txtNome.Focus();}
- void Editar(){var r=Tema.Selecionado(dgvUsuarios)!;id=Convert.ToInt32(r["id"]);txtNome.Text=r["nome"].ToString();txtLogin.Text=r["login"].ToString();txtSenha.Clear();cboPerfil.SelectedIndex=Array.IndexOf(new[]{"ADMIN","VENDEDOR","ESTOQUISTA"},r["perfil"].ToString());chkAtivo.Checked=Convert.ToBoolean(r["ativo"]);}
- void Salvar(){var p=(cboPerfil.SelectedItem as Tema.Opcao)?.Valor??throw new ArgumentException("Selecione o perfil.");if(id==sessao.Id&&(!chkAtivo.Checked||p!="ADMIN"))throw new InvalidOperationException("Não altere seu próprio perfil ou status.");UsuarioDAO.Salvar(new Usuario(id,txtNome.Text.Trim(),txtLogin.Text.Trim(),p,chkAtivo.Checked),txtSenha.Text);Limpar();Carregar();MessageBox.Show("Usuário salvo.");}
- void Senha(){int alvo=Tema.Id(dgvUsuarios);if(string.IsNullOrWhiteSpace(txtSenha.Text))throw new ArgumentException("Digite a nova senha.");if(Tema.Confirmar("Redefinir a senha do usuário selecionado?")){UsuarioDAO.Senha(alvo,txtSenha.Text);txtSenha.Clear();MessageBox.Show("Senha redefinida.");}}
- void Alternar(){int alvo=Tema.Id(dgvUsuarios);if(alvo==sessao.Id)throw new InvalidOperationException("Não é possível inativar a própria conta.");if(Tema.Confirmar("Alterar situação do usuário?")){UsuarioDAO.Alternar(alvo);Limpar();Carregar();}}
- void Excluir(){int alvo=Tema.Id(dgvUsuarios);if(alvo==sessao.Id)throw new InvalidOperationException("Não é possível excluir a própria conta.");if(Tema.Confirmar("Excluir usuário selecionado?")){UsuarioDAO.Excluir(alvo);Limpar();Carregar();}}
+using System;
+using System.Collections.Generic;
+using System.Text;
+using PapelariaSystem.DAO;
+using PapelariaSystem.Models;
+using PapelariaSystem.UI;
+using PapelariaSystem.Util;
+
+namespace PapelariaSystem.Forms
+{
+    public class FrmUsuarios : FormBase
+    {
+        private int _idSel;
+        private bool _carregando;
+
+        private readonly TextBox txtNomeUsuario = Controles.Texto("txtNomeUsuario", 280);
+        private readonly TextBox txtLoginUsuario = Controles.Texto("txtLoginUsuario", 180);
+        private readonly TextBox txtNovaSenha = Controles.Texto("txtNovaSenha", 200, true);
+        private readonly ComboBox cmbPerfil = Controles.Combo("cmbPerfil", 170);
+        private readonly CheckBox chkAtivo = new()
+        {
+            Name = "chkAtivo",
+            Text = "Ativo (liberado)",
+            Checked = true,
+            AutoSize = true,
+            ForeColor = Tema.AzulProfundo,
+            Font = Tema.FonteNormal,
+            Margin = new Padding(0, 6, 0, 0)
+        };
+        private readonly TextBox txtBuscaUsuario = Controles.Texto("txtBuscaUsuario", 300);
+        private readonly DataGridView gridUsuarios = Controles.Grade("gridUsuarios");
+
+        public FrmUsuarios() : base("Administração de Usuários (FrmUsuarios) [Acesso Restrito: ADMIN]", "usuarios")
+        {
+            if (!GarantirPerfil("ADMIN")) return;
+
+            cmbPerfil.Items.AddRange(new object[] { "ADMIN", "VENDEDOR", "ESTOQUISTA" });
+            cmbPerfil.SelectedIndex = 1;
+
+            // ---- Cartão do formulário ----
+            var form = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+
+            var cab = Controles.Linha();
+            cab.Controls.Add(Controles.Titulo("Cadastro e Modificação de Colaboradores"));
+            cab.Controls.Add(new Label
+            {
+                Text = " Acesso Restrito: ADMIN ",
+                AutoSize = true,
+                UseMnemonic = false,
+                BackColor = Tema.Lavanda,
+                ForeColor = Tema.TextoLavanda,
+                Font = Tema.FonteNegrito,
+                Margin = new Padding(12, 6, 0, 0)
+            });
+            form.Controls.Add(cab);
+
+            var l1 = Controles.Linha();
+            l1.Controls.Add(Controles.Campo("Nome Completo *", txtNomeUsuario));
+            l1.Controls.Add(Controles.Campo("Login Único *", txtLoginUsuario));
+            l1.Controls.Add(Controles.Campo("Nova Senha (SHA-256)", txtNovaSenha));
+            l1.Controls.Add(Controles.Campo("Perfil *", cmbPerfil));
+            l1.Controls.Add(Controles.Campo("Situação *", chkAtivo));
+            form.Controls.Add(l1);
+
+            var btnNovoUsuario = Controles.Botao("btnNovoUsuario", "+ Novo Usuário", EstiloBotao.Primario, 160);
+            var btnSalvarUsuario = Controles.Botao("btnSalvarUsuario", "Salvar Alterações", EstiloBotao.Primario, 170);
+            var btnRedefinirSenha = Controles.Botao("btnRedefinirSenha", "Redefinir Senha", EstiloBotao.Promo, 160);
+            var btnAlternarStatusUsuario = Controles.Botao("btnAlternarStatusUsuario", "Ativar / Inativar Conta", EstiloBotao.Secundario, 200);
+            var btnExcluirUsuario = Controles.Botao("btnExcluirUsuario", "Excluir Usuário", EstiloBotao.Perigo, 160);
+            var acoes = Controles.Linha();
+            acoes.Controls.AddRange(new Control[] { btnNovoUsuario, btnSalvarUsuario, btnRedefinirSenha, btnAlternarStatusUsuario, btnExcluirUsuario });
+            form.Controls.Add(acoes);
+
+            var cartao = Controles.Cartao(); cartao.Dock = DockStyle.Top; Controles.PreencherCartao(cartao, form);
+
+            // ---- Pesquisa ----
+            var btnPesquisarUsuario = Controles.Botao("btnPesquisarUsuario", "Pesquisar", EstiloBotao.Primario, 110, 28);
+            var pesquisa = Controles.Linha(); pesquisa.Dock = DockStyle.Top; pesquisa.Padding = new Padding(0, 4, 0, 8);
+            pesquisa.Controls.Add(Controles.Rotulo("Buscar por Nome ou Login:", true));
+            pesquisa.Controls.Add(txtBuscaUsuario); pesquisa.Controls.Add(btnPesquisarUsuario);
+
+            pnlConteudo.Controls.Add(gridUsuarios);   // Fill
+            pnlConteudo.Controls.Add(pesquisa);
+            pnlConteudo.Controls.Add(cartao);
+
+            // ---- Eventos ----
+            btnNovoUsuario.Click += (s, e) => Limpar();
+            btnSalvarUsuario.Click += (s, e) => Salvar();
+            btnRedefinirSenha.Click += (s, e) => RedefinirSenha();
+            btnAlternarStatusUsuario.Click += (s, e) => AlternarStatus();
+            btnExcluirUsuario.Click += (s, e) => Excluir();
+            btnPesquisarUsuario.Click += (s, e) => { Carregar(); Limpar(); };
+            gridUsuarios.CellClick += (s, e) => { if (e.RowIndex >= 0) PreencherDaGrade(); };
+            gridUsuarios.SelectionChanged += (s, e) => { if (gridUsuarios.Focused) PreencherDaGrade(); };
+            gridUsuarios.DataBindingComplete += (s, e) => Pintar();
+
+            Load += (s, e) => { Carregar(); Limpar(); };
+        }
+
+        private void Carregar()
+        {
+            _carregando = true;
+            gridUsuarios.DataSource = UsuarioDAO.Listar(txtBuscaUsuario.Text.Trim());
+            gridUsuarios.ClearSelection();
+            _carregando = false;
+        }
+
+        private void Pintar()
+        {
+            foreach (DataGridViewRow row in gridUsuarios.Rows)
+            {
+                var st = row.Cells["Status"]; bool ativo = st.Value?.ToString() == "Ativo";
+                st.Style.BackColor = ativo ? Tema.VerdeMenta : Tema.CoralPastel;
+                st.Style.ForeColor = ativo ? Tema.TextoVerde : Tema.TextoCoral;
+
+                var pf = row.Cells["Perfil"];
+                if (pf.Value?.ToString() == "ADMIN") { pf.Style.BackColor = Tema.Lavanda; pf.Style.ForeColor = Tema.TextoLavanda; }
+            }
+        }
+
+        private void PreencherDaGrade()
+        {
+            if (_carregando || gridUsuarios.CurrentRow == null || gridUsuarios.SelectedRows.Count == 0) return;
+            var u = UsuarioDAO.ObterPorId(Convert.ToInt32(gridUsuarios.CurrentRow.Cells["ID"].Value));
+            if (u == null) return;
+            _idSel = u.Id;
+            txtNomeUsuario.Text = u.Nome; txtLoginUsuario.Text = u.Login;
+            cmbPerfil.SelectedItem = u.Perfil; chkAtivo.Checked = u.Ativo;
+            txtNovaSenha.Clear();
+        }
+
+        private void Limpar()
+        {
+            _carregando = true;
+            _idSel = 0;
+            txtNomeUsuario.Clear(); txtLoginUsuario.Clear(); txtNovaSenha.Clear();
+            cmbPerfil.SelectedIndex = 1; chkAtivo.Checked = true;
+            gridUsuarios.CurrentCell = null;
+            gridUsuarios.ClearSelection();
+            _carregando = false;
+            txtNomeUsuario.Focus();
+        }
+
+        private void Salvar()
+        {
+            try
+            {
+                string nome = txtNomeUsuario.Text.Trim(), login = txtLoginUsuario.Text.Trim();
+                if (nome == "" || login == "" || cmbPerfil.SelectedItem == null)
+                { MessageBox.Show("Preencha nome, login e perfil.", "Atenção", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                if (_idSel == 0 && txtNovaSenha.Text == "")
+                { MessageBox.Show("Informe a senha do novo usuário.", "Atenção", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                if (_idSel == Sessao.Id && _idSel != 0 && !chkAtivo.Checked)
+                { MessageBox.Show("Você não pode inativar a própria conta.", "Atenção"); return; }
+                if (UsuarioDAO.LoginExiste(login, _idSel))
+                { MessageBox.Show("Este login já está em uso.", "Duplicidade"); return; }
+
+                UsuarioDAO.Salvar(new Usuario
+                {
+                    Id = _idSel,
+                    Nome = nome,
+                    Login = login,
+                    Perfil = cmbPerfil.SelectedItem!.ToString()!,
+                    Ativo = chkAtivo.Checked
+                }, txtNovaSenha.Text);
+
+                MessageBox.Show("Usuário salvo.", "Sucesso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Carregar();
+                Limpar();
+            }
+            catch (Exception ex) { MessageBox.Show("Erro ao salvar usuário: " + ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+
+        private void RedefinirSenha()
+        {
+            if (_idSel == 0) { MessageBox.Show("Selecione um usuário na grade."); return; }
+            if (txtNovaSenha.Text == "") { MessageBox.Show("Digite a nova senha no campo 'Nova Senha'."); return; }
+            var conf = Dialogo.Pedir("Redefinir Senha", "Digite a nova senha novamente para confirmar:");
+            if (conf == null) return;
+            if (conf != txtNovaSenha.Text) { MessageBox.Show("As senhas não conferem.", "Atenção"); return; }
+            UsuarioDAO.RedefinirSenha(_idSel, txtNovaSenha.Text);
+            txtNovaSenha.Clear();
+            MessageBox.Show("Senha redefinida.", "Sucesso");
+        }
+
+        private void AlternarStatus()
+        {
+            if (_idSel == 0) { MessageBox.Show("Selecione um usuário na grade."); return; }
+            if (_idSel == Sessao.Id) { MessageBox.Show("Você não pode inativar a própria conta."); return; }
+            UsuarioDAO.AlternarStatus(_idSel);
+            int id = _idSel; Carregar();
+            foreach (DataGridViewRow r in gridUsuarios.Rows)
+                if (Convert.ToInt32(r.Cells["ID"].Value) == id) { gridUsuarios.CurrentCell = r.Cells[1]; PreencherDaGrade(); break; }
+        }
+
+        private void Excluir()
+        {
+            try
+            {
+                if (_idSel == 0) { MessageBox.Show("Selecione um usuário na grade."); return; }
+                if (_idSel == Sessao.Id) { MessageBox.Show("Não é possível excluir o usuário logado."); return; }
+                if (UsuarioDAO.PossuiVinculos(_idSel))
+                { MessageBox.Show("Este usuário possui vendas/movimentações. Use 'Ativar / Inativar Conta'.", "Bloqueado"); return; }
+                if (MessageBox.Show("Excluir este usuário?", "Confirmação", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                UsuarioDAO.Excluir(_idSel);
+                Carregar();
+                Limpar();
+            }
+            catch (Exception ex) { MessageBox.Show("Erro ao excluir usuário: " + ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+    }
 }

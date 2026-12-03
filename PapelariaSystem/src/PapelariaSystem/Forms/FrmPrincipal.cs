@@ -1,30 +1,138 @@
-using Papelaria.DAO;
-using Papelaria.Model;
-namespace Papelaria.Formularios;
-public class FrmPrincipal:Form {
- readonly Usuario sessao;readonly Panel painel=new(){Name="pnlConteudo",Dock=DockStyle.Fill,BackColor=Tema.Fundo};readonly FlowLayoutPanel menu=new(){Name="pnlMenu",Dock=DockStyle.Left,Width=235,BackColor=Tema.Menu,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(12),AutoScroll=true};readonly Dictionary<string,Button> botoes=new();Form? atual;bool vendas=>sessao.Perfil is "ADMIN" or "VENDEDOR";bool estoque=>sessao.Perfil is "ADMIN" or "ESTOQUISTA";bool admin=>sessao.Perfil=="ADMIN";
- public FrmPrincipal(Usuario u){sessao=u;Name="FrmPrincipal";Tema.Janela(this,"Painel Principal");WindowState=FormWindowState.Maximized;KeyPreview=true;menu.Controls.Add(Tema.Titulo("Papelaria System"));var perfilExibido=Tema.Perfil(u.Perfil);var nomeExibido=string.Equals(u.Nome,perfilExibido,StringComparison.OrdinalIgnoreCase)?u.Login:u.Nome;menu.Controls.Add(new Label{Text="Usuário: "+nomeExibido+"\nPerfil: "+perfilExibido,UseMnemonic=false,AutoSize=true,MaximumSize=new Size(200,0),Margin=new Padding(5,0,5,18)});Menu("btnMenuDashboard","Dashboard",true,Dashboard);Menu("btnMenuPdv","Frente de Caixa (PDV)",vendas,Pdv);Menu("btnMenuProdutos","Produtos & Estoque",true,Produtos);Menu("btnMenuClientes","Clientes",vendas,()=>Abrir(new FrmClientes(),"btnMenuClientes"));Menu("btnMenuFornecedores","Fornecedores & Compras",estoque,()=>Compras(null));Menu("btnMenuPromocoes","Promoções",admin,()=>AbrirExterno(Modulos.Promocoes?.Invoke(sessao),"btnMenuPromocoes"));Menu("btnMenuRelatorios","Histórico & Relatórios",vendas,()=>Abrir(new FrmRelatorios(sessao),"btnMenuRelatorios"));Menu("btnMenuUsuarios","Administração (Usuários)",admin,()=>Abrir(new FrmUsuarios(sessao),"btnMenuUsuarios"));Menu("btnSairUsuario","Sair / Trocar Usuário",true,()=>{if(Tema.Confirmar("Encerrar sessão?"))Close();},Tema.Coral);Controls.Add(painel);Controls.Add(menu);Load+=(_,_)=>Tema.Seguro(Dashboard);KeyDown+=(_,e)=>{if(e.KeyCode==Keys.F2&&vendas){e.Handled=true;Tema.Seguro(Pdv);}};FormClosed+=(_,_)=>atual?.Dispose();}
- void Menu(string nome,string texto,bool permitido,Action acao,Color? cor=null){var b=Tema.Botao(nome,texto,acao,cor??Tema.Menu);b.AutoSize=false;b.Size=new Size(205,48);b.TextAlign=ContentAlignment.MiddleLeft;b.Visible=permitido;botoes[nome]=b;menu.Controls.Add(b);}
- void Ativar(string nome){foreach(var (k,b) in botoes){b.BackColor=k==nome?Tema.Azul:k=="btnSairUsuario"?Tema.Coral:Tema.Menu;b.ForeColor=k==nome?Tema.Branco:Tema.Profundo;}}
- void Limpar(){atual?.Dispose();atual=null;while(painel.Controls.Count>0){var c=painel.Controls[0];painel.Controls.Remove(c);c.Dispose();}}
- void Abrir(Form f,string nome){Limpar();Ativar(nome);atual=f;f.TopLevel=false;f.FormBorderStyle=FormBorderStyle.None;f.WindowState=FormWindowState.Normal;f.MinimumSize=Size.Empty;f.Dock=DockStyle.Fill;painel.Controls.Add(f);f.Show();}
- void AbrirExterno(Form? f,string nome){if(f==null){MessageBox.Show("Módulo reservado ao outro integrante. Aguardando integração.");return;}Abrir(f,nome);}
- void Pdv(){if(vendas)AbrirExterno(Modulos.Pdv?.Invoke(sessao),"btnMenuPdv");}
- void Produtos()=>AbrirExterno(Modulos.Produtos?.Invoke(sessao,!estoque),"btnMenuProdutos");
- void Compras(int? produto){if(estoque)AbrirExterno(Modulos.FornecedoresCompras?.Invoke(sessao,produto),"btnMenuFornecedores");}
- void Dashboard(){Limpar();Ativar("btnMenuDashboard");var r=DashboardDAO.Indicadores().Rows[0];var indicadores=Indicadores(Kpi("Faturamento hoje",Convert.ToDecimal(r["faturamento"]).ToString("C2",new System.Globalization.CultureInfo("pt-BR")),Tema.Menu),Kpi("Vendas realizadas",r["vendas"].ToString()!,Tema.Menta),Kpi("Alerta estoque baixo",r["baixo"].ToString()!,Tema.Coral),Kpi("Promoções ativas",r["promocoes"].ToString()!,Tema.Lavanda));var grade=Tema.Grade("dgvEstoqueBaixo");grade.DefaultCellStyle.BackColor=Tema.Coral;grade.AlternatingRowsDefaultCellStyle.BackColor=Tema.Coral;var pedir=Tema.Botao("btnSolicitarReposicao","+ Pedir",()=>Compras(Tema.Id(grade)),Tema.Menu);pedir.Visible=estoque;pedir.Enabled=false;var nova=Tema.Botao("btnNovaVendaRapida","+ Nova Venda (F2)",Pdv);nova.Visible=vendas;var atalhos=Tema.Linha();void Atalho(string nome,string texto,bool vis,Action a,Color cor){var b=Tema.Botao(nome,texto,a,cor);b.Visible=vis;atalhos.Controls.Add(b);}Atalho("btnAtalhoPdv","Abrir Frente de Caixa (PDV)",vendas,Pdv,Tema.Menu);Atalho("btnAtalhoNovoProduto","Cadastrar Novo Produto",estoque,Produtos,Tema.Menta);Atalho("btnAtalhoMovimentarEstoque","Movimentar Estoque",estoque,()=>{if(Modulos.MovimentacaoEstoque is null){MessageBox.Show("Módulo aguardando integração.");return;}using var f=Modulos.MovimentacaoEstoque(sessao);f.ShowDialog();Dashboard();},Tema.Menu);Atalho("btnAtalhoClientes","Consultar / Cadastrar Cliente",vendas,()=>{var f=new FrmClientes();Abrir(f,"btnMenuClientes");f.FocarBusca();},Tema.Lavanda);Atalho("btnAtalhoRelatorios","Relatório de Vendas",vendas,()=>Abrir(new FrmRelatorios(sessao),"btnMenuRelatorios"),Tema.Menu);// O painel externo oferece rolagem somente quando o conteúdo excede a janela.
-  // O layout interno ocupa apenas sua altura necessária, sem linha de preenchimento.
-  var layout=Tema.Layout(Tema.Linha(Tema.Titulo("Visão geral da papelaria"),nova),indicadores,Tema.Linha(Tema.Titulo("Produtos com estoque baixo"),pedir),grade,Tema.Titulo("Atalhos operacionais"),atalhos);
-  layout.RowStyles[3].SizeType=SizeType.Absolute;layout.RowStyles[3].Height=220;
-  layout.AutoScroll=false;layout.AutoSize=true;layout.AutoSizeMode=AutoSizeMode.GrowAndShrink;layout.Dock=DockStyle.Top;
-  var areaDashboard=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Tema.Fundo};
-  areaDashboard.Controls.Add(layout);painel.Controls.Add(areaDashboard);
-  // Vincula somente depois de inserir a grade na hierarquia visual.
-  Tema.Vincular(grade,DashboardDAO.Baixo());
-  Tema.RenomearColuna(grade,"nome","Produto");
-  pedir.Enabled=grade.Rows.Count>0;
-  grade.SelectionChanged+=(_,_)=>pedir.Enabled=Tema.Selecionado(grade)!=null;
- }
- static Control Indicadores(params Control[] cards){var p=new TableLayoutPanel{ColumnCount=cards.Length,RowCount=1,Height=128,BackColor=Tema.Branco,Padding=new Padding(8),Dock=DockStyle.Top};foreach(var c in cards){p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/cards.Length));c.Dock=DockStyle.Fill;p.Controls.Add(c);}return p;}
- static Control Kpi(string titulo,string valor,Color cor){var p=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,MinimumSize=new Size(0,100),BackColor=cor,Padding=new Padding(12),Margin=new Padding(6)};p.Controls.Add(new Label{Text=titulo,AutoSize=true});p.Controls.Add(Tema.Titulo(valor));return p;}
+using System;
+using System.Collections.Generic;
+using System.Text;
+using PapelariaSystem.DAO;
+using PapelariaSystem.UI;
+using PapelariaSystem.Util;
+
+namespace PapelariaSystem.Forms
+{
+    public class FrmPrincipal : FormBase
+    {
+        private readonly Label lblFaturamento = new(), lblVendas = new(), lblBaixo = new(), lblPromo = new();
+        private readonly DataGridView gridEstoqueBaixo = Controles.Grade("gridEstoqueBaixo");
+
+        public FrmPrincipal() : base("Painel Principal (FrmPrincipal)", "dashboard")
+        {
+            bool podePdv = Sessao.Perfil is "ADMIN" or "VENDEDOR";
+
+            KeyPreview = true;
+            KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.F2 && podePdv)
+                    Navegador.Ir(new FrmPDV());
+            };
+
+            // ---- Estrutura (de baixo para cima, por causa do Dock) ----
+            var cartaoGrade = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Cartao, Padding = new Padding(12) };
+            var btnSolicitarReposicao = Controles.Botao("btnSolicitarReposicao", "+ Pedir Reposição", EstiloBotao.Primario, 160, 32);
+            btnSolicitarReposicao.Dock = DockStyle.Bottom;
+            btnSolicitarReposicao.Visible = Sessao.Perfil is "ADMIN" or "ESTOQUISTA";
+            btnSolicitarReposicao.Click += (s, e) =>
+            {
+                int? produtoId = gridEstoqueBaixo.CurrentRow != null && gridEstoqueBaixo.Columns.Contains("id")
+                    ? Convert.ToInt32(gridEstoqueBaixo.CurrentRow.Cells["id"].Value)
+                    : null;
+                Navegador.Ir(new FrmFornecedoresCompras(produtoId));
+            };
+            var tituloGrade = Controles.Rotulo("Produtos com Estoque Baixo", true); tituloGrade.Dock = DockStyle.Top;
+            cartaoGrade.Controls.Add(gridEstoqueBaixo);
+            cartaoGrade.Controls.Add(btnSolicitarReposicao);
+            cartaoGrade.Controls.Add(tituloGrade);
+
+            // Atalhos operacionais filtrados pelo perfil do usuário
+            var atalhos = Controles.Linha(); atalhos.Dock = DockStyle.Top; atalhos.Padding = new Padding(0, 4, 0, 6);
+            if (Sessao.Perfil == "ADMIN")
+            {
+                Atalho(atalhos, "btnAtalhoPdv", "Abrir Frente de Caixa (PDV - F2)", EstiloBotao.Primario, () => new FrmPDV());
+                Atalho(atalhos, "btnAtalhoNovoProduto", "Cadastrar Novo Produto", EstiloBotao.Secundario, () => new FrmProdutos());
+                Atalho(atalhos, "btnAtalhoMovimentarEstoque", "Movimentar Estoque", EstiloBotao.Secundario, () => new FrmProdutos());
+                Atalho(atalhos, "btnAtalhoClientes", "Consultar / Cadastrar Cliente", EstiloBotao.Secundario, () => new FrmClientes());
+                Atalho(atalhos, "btnAtalhoRelatorios", "Relatório de Vendas", EstiloBotao.Secundario, () => new FrmRelatorios());
+            }
+            else if (Sessao.Perfil == "VENDEDOR")
+            {
+                Atalho(atalhos, "btnAtalhoPdv", "Abrir Frente de Caixa (PDV - F2)", EstiloBotao.Primario, () => new FrmPDV());
+                Atalho(atalhos, "btnAtalhoProdutos", "Consultar Produtos & Estoque", EstiloBotao.Secundario, () => new FrmProdutos());
+                Atalho(atalhos, "btnAtalhoClientes", "Consultar / Cadastrar Cliente", EstiloBotao.Secundario, () => new FrmClientes());
+                Atalho(atalhos, "btnAtalhoRelatorios", "Relatório de Vendas", EstiloBotao.Secundario, () => new FrmRelatorios());
+            }
+            else if (Sessao.Perfil == "ESTOQUISTA")
+            {
+                Atalho(atalhos, "btnAtalhoNovoProduto", "Cadastrar Novo Produto", EstiloBotao.Primario, () => new FrmProdutos());
+                Atalho(atalhos, "btnAtalhoMovimentarEstoque", "Movimentar Estoque", EstiloBotao.Secundario, () => new FrmProdutos());
+                Atalho(atalhos, "btnAtalhoFornecedores", "Fornecedores & Compras", EstiloBotao.Secundario, () => new FrmFornecedoresCompras());
+                Atalho(atalhos, "btnAtalhoNovoPedido", "Novo Pedido de Compra", EstiloBotao.Secundario, () => new FrmFornecedoresCompras(0));
+            }
+
+            // KPIs
+            var kpis = Controles.Linha(); kpis.Dock = DockStyle.Top;
+            if (Sessao.Perfil != "ESTOQUISTA")
+            {
+                kpis.Controls.Add(Kpi("Faturamento Hoje", lblFaturamento, Tema.Cartao, Tema.AzulProfundo));
+                kpis.Controls.Add(Kpi("Vendas Realizadas", lblVendas, Tema.VerdeMenta, Tema.TextoVerde));
+            }
+            kpis.Controls.Add(Kpi("Alerta Estoque Baixo", lblBaixo, Tema.CoralPastel, Tema.TextoCoral));
+            if (Sessao.Perfil != "ESTOQUISTA")
+            {
+                kpis.Controls.Add(Kpi("Promoções Ativas", lblPromo, Tema.Lavanda, Tema.TextoLavanda));
+            }
+
+            // Cabeçalho
+            var topo = new Panel { Dock = DockStyle.Top, Height = 42 };
+            var titulo = Controles.Titulo($"Visão Geral da Papelaria — {Sessao.Nome} ({Sessao.Perfil})");
+            titulo.Location = new Point(0, 0);
+            topo.Controls.Add(titulo);
+
+            if (podePdv)
+            {
+                var dicaF2 = new Label
+                {
+                    Text = "Atalho: pressione F2 para abrir o PDV",
+                    AutoSize = true,
+                    ForeColor = Tema.TextoComum,
+                    Font = Tema.FonteNormal,
+                    Dock = DockStyle.Right,
+                    TextAlign = ContentAlignment.MiddleRight,
+                    Padding = new Padding(0, 8, 4, 0)
+                };
+                topo.Controls.Add(dicaF2);
+            }
+
+            pnlConteudo.Controls.Add(cartaoGrade);   // Fill
+            pnlConteudo.Controls.Add(atalhos);
+            pnlConteudo.Controls.Add(kpis);
+            pnlConteudo.Controls.Add(topo);
+
+            Load += (s, e) => CarregarIndicadores();
+        }
+
+        private void Atalho(FlowLayoutPanel host, string nome, string texto, EstiloBotao est, Func<Form> criar)
+        {
+            var b = Controles.Botao(nome, texto, est, 215, 40);
+            b.Margin = new Padding(0, 0, 12, 10);
+            b.Click += (s, e) => Navegador.Ir(criar());
+            host.Controls.Add(b);
+        }
+
+        private static Panel Kpi(string titulo, Label valor, Color fundo, Color texto)
+        {
+            var p = new Panel { Size = new Size(215, 95), BackColor = fundo, Margin = new Padding(0, 0, 12, 12), Padding = new Padding(12) };
+            var t = new Label { Text = titulo, Dock = DockStyle.Top, Height = 24, ForeColor = texto, Font = Tema.FonteNegrito };
+            valor.Dock = DockStyle.Fill; valor.Font = Tema.FonteKpi; valor.ForeColor = texto; valor.Text = "0";
+            p.Controls.Add(valor); p.Controls.Add(t);
+            return p;
+        }
+
+        private void CarregarIndicadores()
+        {
+            lblFaturamento.Text = VendaDAO.FaturamentoHoje().ToString("C2");
+            lblVendas.Text = VendaDAO.QuantidadeHoje().ToString();
+            lblPromo.Text = PromocaoDAO.QuantidadeAtivas().ToString();
+            var baixo = ProdutoDAO.ListarEstoqueBaixo();
+            lblBaixo.Text = baixo.Rows.Count.ToString();
+            gridEstoqueBaixo.DataSource = baixo;
+            if (gridEstoqueBaixo.Columns.Contains("id")) gridEstoqueBaixo.Columns["id"].Visible = false;
+        }
+    }
 }

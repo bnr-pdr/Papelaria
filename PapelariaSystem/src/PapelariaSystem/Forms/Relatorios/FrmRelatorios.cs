@@ -1,50 +1,156 @@
-using System.Data;
+﻿using System;
+using System.Collections.Generic;
 using System.Text;
-using Papelaria.DAO;
-using Papelaria.Model;
-namespace Papelaria.Formularios;
-public class FrmRelatorios:Form {
- readonly Usuario sessao;
- readonly DateTimePicker dtInicio=new(){Name="dtInicio",Format=DateTimePickerFormat.Custom,CustomFormat="dd/MM/yyyy"},dtFim=new(){Name="dtFim",Format=DateTimePickerFormat.Custom,CustomFormat="dd/MM/yyyy"};
- readonly ComboBox cboPagamento=new(){Name="cboPagamento",DropDownStyle=ComboBoxStyle.DropDownList,Width=190};
- readonly DataGridView dgvVendas=Tema.Grade("dgvVendas"),dgvItens=Tema.Grade("dgvItens");
- readonly Label lblTotal=new(){AutoSize=true,Font=new Font("Segoe UI",12,FontStyle.Bold),Margin=new Padding(4,12,12,4)};
- readonly Label lblSemVendas=new(){AutoSize=true,Text="Nenhuma venda encontrada para o período e os filtros selecionados.",Margin=new Padding(8,8,8,8),Visible=false};
- readonly Button btnEstornarVenda;
- readonly RowStyle linhaSemVendas=new(SizeType.Absolute,0);
- DataTable dados=new();bool carregando;
- public FrmRelatorios(Usuario u){
-  if(u.Perfil=="ESTOQUISTA")throw new UnauthorizedAccessException("Seu perfil não permite acessar relatórios.");sessao=u;Name="FrmRelatorios";Tema.Janela(this,"Histórico de Vendas & Relatórios");
-  foreach(var valor in new[]{"","PIX","DINHEIRO","CARTAO_DEBITO","CARTAO_CREDITO"})cboPagamento.Items.Add(new Tema.Opcao(valor,valor==""?"Todos":Tema.Pagamento(valor)));
-  cboPagamento.SelectedIndex=0;btnEstornarVenda=Tema.Botao("btnEstornarVenda","Cancelar / Estornar Venda",Estornar,Tema.Coral);btnEstornarVenda.Enabled=false;
-  var filtros=Tema.Linha(Tema.Rotulo("Data inicial",dtInicio),Tema.Rotulo("Data final",dtFim),Tema.Rotulo("Forma de pagamento",cboPagamento),Tema.Botao("btnFiltrarRelatorio","Filtrar Período",Carregar),Tema.Botao("btnExportarRelatorio","Exportar Relatório",Exportar,Tema.Menu));
-  // Agrupa o título com a tabela de itens: somente as grades ocupam o espaço flexível.
-  var detalhes=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};
-  detalhes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-  detalhes.RowStyles.Add(new RowStyle(SizeType.AutoSize));detalhes.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-  var tituloItens=Tema.Titulo("Itens da venda selecionada");tituloItens.Dock=DockStyle.Top;tituloItens.Margin=new Padding(0,8,0,8);
-  dgvItens.Margin=Padding.Empty;detalhes.Controls.Add(tituloItens,0,0);detalhes.Controls.Add(dgvItens,0,1);
-  var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(20),AutoScroll=false};
-  layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-  for(int i=0;i<3;i++)layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-  layout.RowStyles.Add(linhaSemVendas);layout.RowStyles.Add(new RowStyle(SizeType.Percent,50));layout.RowStyles.Add(new RowStyle(SizeType.Percent,50));
-  var topo=new Control[]{Tema.Titulo("Histórico de vendas e relatórios"),filtros,Tema.Linha(lblTotal,btnEstornarVenda)};
-  for(int i=0;i<topo.Length;i++){topo[i].Dock=DockStyle.Top;topo[i].Margin=new Padding(0,0,0,8);layout.Controls.Add(topo[i],0,i);}
-  lblSemVendas.Dock=DockStyle.Fill;lblSemVendas.Margin=new Padding(0,4,0,4);layout.Controls.Add(lblSemVendas,0,3);
-  dgvVendas.Margin=new Padding(0,0,0,8);layout.Controls.Add(dgvVendas,0,4);layout.Controls.Add(detalhes,0,5);
-  Controls.Add(layout);
-  Load+=(_,_)=>Tema.Seguro(Carregar);dgvVendas.SelectionChanged+=(_,_)=>{if(!carregando)Tema.Seguro(Detalhar);};
- }
- void Carregar(){
-  if(dtFim.Value.Date<dtInicio.Value.Date)throw new ArgumentException("Data final deve ser igual ou posterior à inicial.");
-  dados=RelatorioDAO.Listar(dtInicio.Value,dtFim.Value,(cboPagamento.SelectedItem as Tema.Opcao)?.Valor??"");
-  carregando=true;try{Tema.Vincular(dgvVendas,dados);Tema.RenomearColuna(dgvVendas,"id","Venda");}finally{carregando=false;}
-  lblTotal.Text="Faturamento concluído: "+Tema.Dinheiro(dados.AsEnumerable().Where(r=>r["status"].ToString()=="CONCLUIDA").Sum(r=>Convert.ToDecimal(r["valor_total"])));
-  bool semVendas=dados.Rows.Count==0;lblSemVendas.Visible=semVendas;linhaSemVendas.Height=semVendas?lblSemVendas.GetPreferredSize(Size.Empty).Height+16:0;Detalhar();
- }
- void Detalhar(){var r=Tema.Selecionado(dgvVendas);btnEstornarVenda.Enabled=r!=null&&r["status"].ToString()=="CONCLUIDA";if(r==null){dgvItens.DataSource=null;return;}Tema.Vincular(dgvItens,RelatorioDAO.Itens(Convert.ToInt32(r["id"])));}
- void Estornar(){var r=Tema.Selecionado(dgvVendas)??throw new InvalidOperationException("Selecione uma venda.");if(r["status"].ToString()!="CONCLUIDA")throw new InvalidOperationException("Esta venda já foi cancelada e não pode ser estornada novamente.");int id=Convert.ToInt32(r["id"]);if(Tema.Confirmar($"Estornar venda #{id} e devolver os itens ao estoque?")){RelatorioDAO.Estornar(id,sessao.Id);Carregar();MessageBox.Show("Venda estornada com sucesso.");}}
- static string Csv(object? x){var s=Convert.ToString(x,Tema.Cultura)??"";if(s.Length>0&&"=+-@\t\r".Contains(s[0]))s="'"+s;return "\""+s.Replace("\"","\"\"")+"\"";}
- static object? ValorCsv(DataRow r,DataColumn c)=>c.ColumnName switch{"forma_pagamento"=>Tema.Pagamento(r[c].ToString()??""),"status"=>Tema.Status(r[c].ToString()??""),"data_venda"=>Convert.ToDateTime(r[c]).ToString("dd/MM/yyyy HH:mm:ss",Tema.Cultura),_=>r[c]};
- void Exportar(){using var d=new SaveFileDialog{Filter="CSV (*.csv)|*.csv",FileName="relatorio_vendas.csv"};if(d.ShowDialog()!=DialogResult.OK)return;var s=new StringBuilder();s.AppendLine(string.Join(";",dados.Columns.Cast<DataColumn>().Select(c=>Csv(c.ColumnName=="id"?"Venda":Tema.Cabecalho(c.ColumnName)))));foreach(DataRow r in dados.Rows)s.AppendLine(string.Join(";",dados.Columns.Cast<DataColumn>().Select(c=>Csv(ValorCsv(r,c)))));s.AppendLine(string.Join(";",new[]{Csv(lblTotal.Text),"","","","","",""}));File.WriteAllText(d.FileName,s.ToString(),new UTF8Encoding(true));MessageBox.Show("Relatório exportado com sucesso.");}
+using System.Data;
+using System.Globalization;
+using System.Text;
+using PapelariaSystem.DAO;
+using PapelariaSystem.UI;
+using PapelariaSystem.Util;
+
+namespace PapelariaSystem.Forms
+{
+    public class FrmRelatorios : FormBase
+    {
+        private static readonly string[] FormasTxt = { "Todas", "PIX", "Dinheiro", "Débito", "Crédito" };
+        private static readonly string[] FormasVal = { "", "PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO" };
+
+        private DataTable? _dados;
+        private readonly DateTimePicker dtpDataInicio = Controles.Data("dtpDataInicio");
+        private readonly DateTimePicker dtpDataFim = Controles.Data("dtpDataFim");
+        private readonly ComboBox cmbFormaPagamento = Controles.Combo("cmbFormaPagamento", 160);
+        private readonly DataGridView gridVendas = Controles.Grade("gridVendas");
+        private readonly DataGridView gridItensVenda = Controles.Grade("gridItensVenda");
+        private readonly Label lblTotalPeriodo = new()
+        {
+            AutoSize = true,
+            UseMnemonic = false,
+            Font = new Font("Segoe UI", 12f, FontStyle.Bold),
+            ForeColor = Tema.TextoVerde,
+            BackColor = Tema.VerdeMenta,
+            Padding = new Padding(8, 4, 8, 4),
+            Margin = new Padding(0, 4, 0, 0)
+        };
+
+        public FrmRelatorios() : base("Histórico de Vendas & Relatórios (FrmRelatorios)", "relatorios")
+        {
+            if (!GarantirPerfil("ADMIN", "VENDEDOR")) return;
+
+            cmbFormaPagamento.Items.AddRange(FormasTxt); cmbFormaPagamento.SelectedIndex = 0;
+            dtpDataInicio.Value = DateTime.Today; dtpDataFim.Value = DateTime.Today;
+
+            // ---- Filtros ----
+            var form = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            form.Controls.Add(Controles.Titulo("Filtros de Consulta e Faturamento"));
+
+            var btnFiltrarRelatorio = Controles.Botao("btnFiltrarRelatorio", "Filtrar Período", EstiloBotao.Primario, 150);
+            var btnExportarRelatorio = Controles.Botao("btnExportarRelatorio", "Exportar Relatório", EstiloBotao.Secundario, 170);
+            var btnEstornarVenda = Controles.Botao("btnEstornarVenda", "Cancelar / Estornar Venda", EstiloBotao.Perigo, 210);
+
+            var l1 = Controles.Linha();
+            l1.Controls.Add(Controles.Campo("Data Início", dtpDataInicio));
+            l1.Controls.Add(Controles.Campo("Data Fim", dtpDataFim));
+            l1.Controls.Add(Controles.Campo("Forma Pagamento", cmbFormaPagamento));
+            l1.Controls.Add(Controles.Campo("Total do Período (concluídas)", lblTotalPeriodo));
+            form.Controls.Add(l1);
+
+            var acoes = Controles.Linha();
+            acoes.Controls.AddRange(new Control[] { btnFiltrarRelatorio, btnExportarRelatorio, btnEstornarVenda });
+            form.Controls.Add(acoes);
+
+            var cartao = Controles.Cartao(); cartao.Dock = DockStyle.Top; Controles.PreencherCartao(cartao, form);
+
+            // ---- Detalhe (embaixo) ----
+            var detalhe = new Panel { Dock = DockStyle.Bottom, Height = 230, Padding = new Padding(0, 8, 0, 0) };
+            var tituloDet = Controles.Rotulo("Detalhamento dos Itens da Venda Selecionada (itens_venda)", true);
+            tituloDet.Dock = DockStyle.Top;
+            detalhe.Controls.Add(gridItensVenda);   // Fill
+            detalhe.Controls.Add(tituloDet);
+
+            // ---- Mestre (centro) ----
+            var mestre = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 4, 0, 0) };
+            var tituloMestre = Controles.Rotulo("Vendas Registradas no Período (vendas)", true); tituloMestre.Dock = DockStyle.Top;
+            mestre.Controls.Add(gridVendas);        // Fill
+            mestre.Controls.Add(tituloMestre);
+
+            pnlConteudo.Controls.Add(mestre);       // Fill
+            pnlConteudo.Controls.Add(detalhe);      // Bottom
+            pnlConteudo.Controls.Add(cartao);       // Top
+
+            // ---- Eventos ----
+            btnFiltrarRelatorio.Click += (s, e) => Filtrar();
+            btnExportarRelatorio.Click += (s, e) => Exportar();
+            btnEstornarVenda.Click += (s, e) => Estornar();
+            gridVendas.SelectionChanged += (s, e) => CarregarItens();
+            gridVendas.DataBindingComplete += (s, e) => PintarStatus();
+
+            Load += (s, e) => Filtrar();
+        }
+
+        private void Filtrar()
+        {
+            if (dtpDataFim.Value.Date < dtpDataInicio.Value.Date)
+            { MessageBox.Show("A data final deve ser maior ou igual à inicial.", "Atenção"); return; }
+
+            _dados = VendaDAO.Listar(dtpDataInicio.Value, dtpDataFim.Value, FormasVal[cmbFormaPagamento.SelectedIndex]);
+            gridVendas.DataSource = _dados;
+            if (gridVendas.Columns.Contains("Total")) gridVendas.Columns["Total"].DefaultCellStyle.Format = "C2";
+
+            decimal total = _dados.AsEnumerable()
+                .Where(r => r["Status"].ToString() == "CONCLUIDA")
+                .Sum(r => Convert.ToDecimal(r["Total"]));
+            lblTotalPeriodo.Text = total.ToString("C2");
+            CarregarItens();
+        }
+
+        private void PintarStatus()
+        {
+            foreach (DataGridViewRow row in gridVendas.Rows)
+            {
+                var c = row.Cells["Status"]; bool ok = c.Value?.ToString() == "CONCLUIDA";
+                c.Style.BackColor = ok ? Tema.VerdeMenta : Tema.CoralPastel;
+                c.Style.ForeColor = ok ? Tema.TextoVerde : Tema.TextoCoral;
+            }
+        }
+
+        private void CarregarItens()
+        {
+            if (gridVendas.CurrentRow == null) { gridItensVenda.DataSource = null; return; }
+            gridItensVenda.DataSource = VendaDAO.ListarItens(Convert.ToInt32(gridVendas.CurrentRow.Cells["Venda"].Value));
+            foreach (var col in new[] { "Preço Unit.", "Desconto Item", "Subtotal" })
+                if (gridItensVenda.Columns.Contains(col)) gridItensVenda.Columns[col].DefaultCellStyle.Format = "C2";
+        }
+
+        private void Estornar()
+        {
+            if (gridVendas.CurrentRow == null) { MessageBox.Show("Selecione uma venda."); return; }
+            int id = Convert.ToInt32(gridVendas.CurrentRow.Cells["Venda"].Value);
+            if (gridVendas.CurrentRow.Cells["Status"].Value?.ToString() != "CONCLUIDA")
+            { MessageBox.Show("Esta venda já está cancelada."); return; }
+
+            if (MessageBox.Show($"Estornar a venda #{id}? Os itens voltarão ao estoque.", "Confirmação",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                VendaDAO.Estornar(id, Sessao.Id);
+                MessageBox.Show("Venda estornada.", "Sucesso");
+                Filtrar();
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+
+        private void Exportar()
+        {
+            if (_dados == null || _dados.Rows.Count == 0) { MessageBox.Show("Não há dados para exportar."); return; }
+            using var dlg = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = $"vendas_{DateTime.Today:yyyyMMdd}.csv" };
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+
+            using var sw = new StreamWriter(dlg.FileName, false, new UTF8Encoding(true));
+            sw.WriteLine(string.Join(";", _dados.Columns.Cast<DataColumn>().Select(c => c.ColumnName)));
+            foreach (DataRow r in _dados.Rows)
+                sw.WriteLine(string.Join(";", r.ItemArray.Select(v =>
+                    (Convert.ToString(v, CultureInfo.CurrentCulture) ?? "").Replace(";", ","))));
+            MessageBox.Show("Relatório exportado.", "Sucesso");
+        }
+    }
 }
