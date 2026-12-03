@@ -24,12 +24,12 @@ O **Sistema de Gestão de Papelaria (`PapelariaSystem`)** é uma solução deskt
 
 O projeto foi construído sobre uma arquitetura cliente-servidor local utilizando as seguintes linguagens e ferramentas:
 
-| Tecnologia / Linguagem | Papel no Projeto |
-| :--- | :--- |
-| **C# (C-Sharp)** | Linguagem principal da aplicação desktop, responsável por toda a regra de negócio, orientação a objetos (`Models`), persistência de dados (`DAO`), criptografia (`SHA-256`), componentes visuais reutilizáveis (`UI`) e eventos de interface (`Forms`). |
-| **SQL (MySQL 8.0+)** | Linguagem de definição e manipulação de dados utilizada na modelagem relacional do banco `papelaria_db` (14 tabelas, chaves estrangeiras, `CHECK` constraints, relacionamentos `1:1`, `1:N` e `N:N` e consultas parametrizadas). |
-| **.NET / Windows Forms** | Framework gráfico utilizado para construção das 13 interfaces de usuário (`Forms`), validações de entrada, atalhos de teclado e navegação entre módulos. |
-| **MySql.Data (Connector/NET)** | Biblioteca ADO.NET responsável pela comunicação direta entre a camada `DAO` em C# e o servidor MySQL local. |
+| Tecnologia / Linguagem         | Papel no Projeto                                                                                                                                                                                                                                        |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **C# (C-Sharp)**               | Linguagem principal da aplicação desktop, responsável por toda a regra de negócio, orientação a objetos (`Models`), persistência de dados (`DAO`), criptografia (`SHA-256`), componentes visuais reutilizáveis (`UI`) e eventos de interface (`Forms`). |
+| **SQL (MySQL 8.0+)**           | Linguagem de definição e manipulação de dados utilizada na modelagem relacional do banco `papelaria_db` (14 tabelas, chaves estrangeiras, `CHECK` constraints, relacionamentos `1:1`, `1:N` e `N:N` e consultas parametrizadas).                        |
+| **.NET / Windows Forms**       | Framework gráfico utilizado para construção das 13 interfaces de usuário (`Forms`), validações de entrada, atalhos de teclado e navegação entre módulos.                                                                                                |
+| **MySql.Data (Connector/NET)** | Biblioteca ADO.NET responsável pela comunicação direta entre a camada `DAO` em C# e o servidor MySQL local.                                                                                                                                             |
 
 ---
 
@@ -70,40 +70,42 @@ Papelaria/
 
 Para explorar cada parte técnica do sistema em detalhes, acesse as páginas específicas abaixo:
 
-* 🗄️ **[Documentação do Banco de Dados (`PapelariaSystem/docs/database/README.md`)](./PapelariaSystem/docs/database/README.md)** — Credenciais de conexão local (incluindo senha padrão), segurança (`SHA-256` e SQL parametrizado) e dicionário completo das **14 tabelas** do `papelaria_db`.
-* 🖥️ **[Documentação das Telas e Formulários (`PapelariaSystem/src/PapelariaSystem/Forms/README.md`)](./PapelariaSystem/src/PapelariaSystem/Forms/README.md)** — Explicação funcional de todos os **13 formulários** (`FrmLogin`, `FrmPrincipal`, `FrmPDV`, cadastros, operações e relatórios) e integração com a camada `DAO`.
+- 🗄️ **[Documentação do Banco de Dados (`PapelariaSystem/docs/database/README.md`)](./PapelariaSystem/docs/database/README.md)** — Credenciais de conexão local (incluindo senha padrão), segurança (`SHA-256` e SQL parametrizado) e dicionário completo das **14 tabelas** do `papelaria_db`.
+- 🖥️ **[Documentação das Telas e Formulários (`PapelariaSystem/src/PapelariaSystem/Forms/README.md`)](./PapelariaSystem/src/PapelariaSystem/Forms/README.md)** — Explicação funcional de todos os **13 formulários** (`FrmLogin`, `FrmPrincipal`, `FrmPDV`, cadastros, operações e relatórios) e integração com a camada `DAO`.
 
 ---
 
 ## ⚙️ Como Executar Localmente
 
 ### Pré-requisitos
-* **Visual Studio 2022** (com carga de trabalho *Desenvolvimento para desktop com .NET*)
-* **MySQL Server 8.0+** (porta padrão `3306`) e **MySQL Workbench**
+
+- **Visual Studio 2022** (com carga de trabalho _Desenvolvimento para desktop com .NET_)
+- **MySQL Server 8.0+** (porta padrão `3306`) e **MySQL Workbench**
 
 ### Passo a Passo
+
 1. **Clone o repositório:**
    ```bash
    git clone https://github.com/bnr-pdr/Papelaria.git
    ```
 2. **Configure o Banco de Dados:**
-   * Certifique-se de que o serviço do MySQL esteja ativo no Windows.
-   * Execute o script [`01_create_schema.sql`](./PapelariaSystem/docs/database/01_create_schema.sql) para criar o banco `papelaria_db` e suas 14 tabelas, seguido de [`02_seed_data.sql`](./PapelariaSystem/docs/database/02_seed_data.sql) para popular os dados iniciais.
-   * Verifique se a senha do usuário `root` está configurada conforme descrito em [`PapelariaSystem/docs/database/README.md`](./PapelariaSystem/docs/database/README.md).
+   - Certifique-se de que o serviço do MySQL esteja ativo no Windows.
+   - Execute o script [`01_create_schema.sql`](./PapelariaSystem/docs/database/01_create_schema.sql) para criar o banco `papelaria_db` e suas 14 tabelas, seguido de [`02_seed_data.sql`](./PapelariaSystem/docs/database/02_seed_data.sql) para popular os dados iniciais.
+   - Verifique se a senha do usuário `root` está configurada conforme descrito em [`PapelariaSystem/docs/database/README.md`](./PapelariaSystem/docs/database/README.md).
 3. **Execute a Aplicação:**
-   * Abra `PapelariaSystem/src/PapelariaSystem/PapelariaSystem.slnx` (ou `.csproj`) no Visual Studio.
-   * Restaure os pacotes NuGet (`MySql.Data`), caso necessário, e pressione **`F5`** para compilar e iniciar pelo `FrmLogin`.
+   - Abra `PapelariaSystem/src/PapelariaSystem/PapelariaSystem.slnx` (ou `.csproj`) no Visual Studio.
+   - Restaure os pacotes NuGet (`MySql.Data`), caso necessário, e pressione **`F5`** para compilar e iniciar pelo `FrmLogin`.
 
 ---
 
 ## 🖼️ Demonstração das Telas
 
-> *Adicione as capturas de tela na pasta `PapelariaSystem/docs/images/` mantendo os nomes abaixo para exibição automática.*
+> _Adicione as capturas de tela na pasta `PapelariaSystem/docs/images/` mantendo os nomes abaixo para exibição automática._
 
-| Tela de Login (`FrmLogin`) | Painel Principal (`FrmPrincipal`) |
-| :---: | :---: |
-| ![Login](PapelariaSystem/docs/images/frm_login.png) | ![Principal](PapelariaSystem/docs/images/frm_principal.png) |
+|             Tela de Login (`FrmLogin`)              |              Painel Principal (`FrmPrincipal`)              |
+| :-------------------------------------------------: | :---------------------------------------------------------: |
+| ![Login](PapelariaSystem/docs/images/frm_login.PNG) | ![Principal](PapelariaSystem/docs/images/frm_principal.PNG) |
 
-| Frente de Caixa (`FrmPDV`) | Gestão de Produtos (`FrmProdutos`) |
-| :---: | :---: |
+|           Frente de Caixa (`FrmPDV`)            |            Gestão de Produtos (`FrmProdutos`)             |
+| :---------------------------------------------: | :-------------------------------------------------------: |
 | ![PDV](PapelariaSystem/docs/images/frm_pdv.png) | ![Produtos](PapelariaSystem/docs/images/frm_produtos.png) |
