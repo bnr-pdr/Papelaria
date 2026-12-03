@@ -1,28 +1,119 @@
-using Papelaria.DAO;
-namespace Papelaria.Formularios;
-public class FrmLogin:Form {
- readonly TextBox txtLogin=Tema.Campo("txtLogin",50),txtSenha=Tema.Campo("txtSenha",255,true);
- public FrmLogin(){
-  Name="FrmLogin";Tema.Janela(this,"Login de Usuário");Size=new Size(920,560);MinimumSize=new Size(820,500);
-  var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(24)};
-  layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,45));layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,55));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-  var marca=new FlowLayoutPanel{AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=Tema.Menu,Padding=new Padding(24),Margin=System.Windows.Forms.Padding.Empty};
-  marca.Controls.Add(Tema.Titulo("Papelaria & Escritório"));
-  marca.Controls.Add(new Label{Text="Sistema Integrado de Gestão Comercial\nControle de Estoque e Ponto de Venda",AutoSize=true,MaximumSize=new Size(310,0),Margin=new Padding(3,8,3,24)});
-  marca.Controls.Add(new Label{Text="Banco de dados: MySQL (papelaria_db)\nPerfis: Administrador, Vendedor e Estoquista",AutoSize=true,MaximumSize=new Size(310,0)});
-  var entrar=Tema.Botao("btnEntrarSistema","Entrar no Sistema",Entrar);
-  Button? alternar=null;alternar=Tema.Botao("btnAlternarSenha","Mostrar",()=>{txtSenha.UseSystemPasswordChar=!txtSenha.UseSystemPasswordChar;alternar!.Text=txtSenha.UseSystemPasswordChar?"Mostrar":"Ocultar";},Tema.Menu);
-  var sair=Tema.Botao("btnSairSistema","Sair",()=>{if(Tema.Confirmar("Encerrar o sistema?"))Application.Exit();},Tema.Coral);
-  txtLogin.Width=300;txtSenha.Width=190;
-  var linhaSenha=new FlowLayoutPanel{AutoSize=true,WrapContents=false,Margin=System.Windows.Forms.Padding.Empty,Padding=System.Windows.Forms.Padding.Empty};
-  txtSenha.Margin=new Padding(3,10,3,3);alternar.MinimumSize=new Size(88,30);alternar.Margin=new Padding(8,3,3,3);linhaSenha.Controls.AddRange(new Control[]{txtSenha,alternar});
-  var form=new FlowLayoutPanel{AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=Tema.Branco,Padding=new Padding(24),Margin=System.Windows.Forms.Padding.Empty};
-  form.Controls.Add(Tema.Titulo("Acesso ao Sistema"));
-  form.Controls.Add(new Label{Text="Informe suas credenciais cadastradas.",AutoSize=true,Margin=new Padding(6,0,6,14)});
-  form.Controls.Add(Tema.Rotulo("Login do Usuário *",txtLogin));form.Controls.Add(Tema.Rotulo("Senha *",linhaSenha));
-  var acoes=new FlowLayoutPanel{AutoSize=true,WrapContents=false,Margin=new Padding(3,12,3,3)};acoes.Controls.AddRange(new Control[]{entrar,sair});form.Controls.Add(acoes);
-  layout.Controls.Add(Centralizar(marca,Tema.Menu),0,0);layout.Controls.Add(Centralizar(form,Tema.Branco),1,0);Controls.Add(layout);AcceptButton=entrar;
- }
- static TableLayoutPanel Centralizar(Control c,Color cor){var p=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,BackColor=cor};p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));p.RowStyles.Add(new RowStyle(SizeType.Percent,50));p.RowStyles.Add(new RowStyle(SizeType.AutoSize));p.RowStyles.Add(new RowStyle(SizeType.Percent,50));c.Anchor=AnchorStyles.None;p.Controls.Add(c,0,1);return p;}
- void Entrar(){if(string.IsNullOrWhiteSpace(txtLogin.Text)||string.IsNullOrWhiteSpace(txtSenha.Text))throw new ArgumentException("Informe login e senha.");var u=UsuarioDAO.Autenticar(txtLogin.Text.Trim(),txtSenha.Text);if(u==null)throw new InvalidOperationException("Login ou senha inválidos, ou conta inativa.");txtSenha.Clear();Hide();try{using var principal=new FrmPrincipal(u);principal.ShowDialog();}finally{Show();txtLogin.Focus();}}
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+using PapelariaSystem.DAO;
+using PapelariaSystem.UI;
+using PapelariaSystem.Util;
+
+namespace PapelariaSystem.Forms
+{
+    public class FrmLogin : Form
+    {
+        private readonly TextBox txtLogin = Controles.Texto("txtLogin", 340);
+        private readonly TextBox txtSenha = Controles.Texto("txtSenha", 240, true);
+
+        public FrmLogin()
+        {
+            Text = "Papelaria System — Login de Usuário (FrmLogin)";
+            Size = new Size(880, 520);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Tema.FundoPrincipal;
+            Font = Tema.FonteNormal;
+
+            // Painel esquerdo (identidade)
+            var esquerda = new Panel { Dock = DockStyle.Left, Width = 340, BackColor = Tema.MenuLateral, Padding = new Padding(30) };
+            esquerda.Controls.Add(new Label
+            {
+                Text = "Sistema Integrado de Gestão Comercial, Controle de Estoque e Ponto de Venda.\n\n" +
+                       "Banco Alvo: MySQL (papelaria_db)\nPerfis: ADMIN • VENDEDOR • ESTOQUISTA",
+                Dock = DockStyle.Top,
+                Height = 170,
+                ForeColor = Tema.TextoComum
+            });
+            esquerda.Controls.Add(new Label
+            {
+                Text = "Papelaria &\nEscritório",
+                Dock = DockStyle.Top,
+                Height = 100,
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 22f, FontStyle.Bold),
+                ForeColor = Tema.AzulProfundo
+            });
+
+            // Cartão branco do formulário
+            var cartao = new Panel { BackColor = Tema.Cartao, Size = new Size(460, 340), Location = new Point(375, 70) };
+
+            var titulo = new Label
+            {
+                Text = "Acesso ao Sistema",
+                Font = new Font("Segoe UI", 15f, FontStyle.Bold),
+                ForeColor = Tema.AzulProfundo,
+                AutoSize = true,
+                Location = new Point(25, 20)
+            };
+            var sub = new Label
+            {
+                Text = "Informe suas credenciais cadastradas:",
+                ForeColor = Tema.TextoComum,
+                AutoSize = true,
+                Location = new Point(25, 55)
+            };
+
+            var lblLogin = Controles.Rotulo("Login do Usuário *", true); lblLogin.Location = new Point(25, 95);
+            txtLogin.Location = new Point(25, 120);
+            var lblSenha = Controles.Rotulo("Senha *", true); lblSenha.Location = new Point(25, 160);
+            txtSenha.Location = new Point(25, 185);
+
+            var btnAlternarSenha = Controles.Botao("btnAlternarSenha", "Mostrar", EstiloBotao.Secundario, 90, 27);
+            btnAlternarSenha.Location = new Point(275, 184);
+            btnAlternarSenha.Click += (s, e) =>
+            {
+                txtSenha.UseSystemPasswordChar = !txtSenha.UseSystemPasswordChar;
+                btnAlternarSenha.Text = txtSenha.UseSystemPasswordChar ? "Mostrar" : "Ocultar";
+            };
+
+            var btnEntrarSistema = Controles.Botao("btnEntrarSistema", "Entrar no Sistema", EstiloBotao.Primario, 210, 42);
+            btnEntrarSistema.Location = new Point(25, 250);
+            btnEntrarSistema.Click += (s, e) => Entrar();
+
+            var btnSairSistema = Controles.Botao("btnSairSistema", "Sair", EstiloBotao.Perigo, 110, 42);
+            btnSairSistema.Location = new Point(245, 250);
+            btnSairSistema.Click += (s, e) => Application.Exit();
+
+            cartao.Controls.AddRange(new Control[] { titulo, sub, lblLogin, txtLogin, lblSenha, txtSenha,
+                btnAlternarSenha, btnEntrarSistema, btnSairSistema });
+
+            Controls.Add(cartao);
+            Controls.Add(esquerda);
+            AcceptButton = btnEntrarSistema;
+            Shown += (s, e) => txtLogin.Focus();
+        }
+
+        private void Entrar()
+        {
+            if (string.IsNullOrWhiteSpace(txtLogin.Text) || string.IsNullOrWhiteSpace(txtSenha.Text))
+            {
+                MessageBox.Show("Informe login e senha.", "Atenção", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            try
+            {
+                var u = UsuarioDAO.Autenticar(txtLogin.Text.Trim(), txtSenha.Text);
+                if (u == null)
+                {
+                    MessageBox.Show("Login ou senha inválidos, ou usuário inativo.", "Acesso negado",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                Sessao.Id = u.Id; Sessao.Nome = u.Nome; Sessao.Perfil = u.Perfil;
+                Navegador.Ir(new FrmPrincipal());
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro ao conectar ao banco: " + ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+    }
 }
