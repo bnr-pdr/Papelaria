@@ -20,6 +20,18 @@ O **Sistema de Gestão de Papelaria (`PapelariaSystem`)** é uma solução deskt
 
 ---
 
+## 👥 Integrantes do Grupo
+
+| Integrante | RA |
+| :--- | :--- |
+| **Gustavo Pontes Rodolfo** | `924104143` |
+| **Erick Monteiro do Couto** | `924204228` |
+| **Vinicius Gonçalves Oliveira** | `924207717` |
+| **João de Mello Mira** | `926107257` |
+| **Pedro Abner Amaral de Lima Rodrigues** | `926103722` |
+
+---
+
 ## 💻 Linguagens e Tecnologias Utilizadas
 
 O projeto foi construído sobre uma arquitetura cliente-servidor local utilizando as seguintes linguagens e ferramentas:
